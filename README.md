@@ -1,6 +1,6 @@
 # stl-mass-props
 
-A small, dependency-light Python tool (only numpy) that computes the **volume, surface area, mass and center of mass of any closed STL mesh**. I checked it three ways: against closed-form integrals, against a kitchen scale, and against a balance test on real 3D prints.
+A small, dependency-light Python tool (only numpy) that computes the **volume, surface area, mass and center of mass of any closed STL mesh**. I checked it against closed-form integrals and against real 3D prints on a scale. A piecewise-density model then explains how the sparse infill changes the mass and center of mass.
 
 ```bash
 python3 gen_parts.py                        # writes the test-part STLs
@@ -50,19 +50,44 @@ It isn't printed because it would need supports. It's here to test a mesh with a
 | Part | Quantity | Integral | `massprops.py` | Measured |
 |---|---|---|---|---|
 | Plate | volume | 6400.0 mm³ | 6399.96 mm³ | — |
-| Plate | centroid (x, y) | (15, 32) mm | (15.000, 32.000) mm | balance point: ( __ , __ ) mm |
-| Plate | mass | 7.94 g | 7.936 g | __ g |
+| Plate | centroid (x, y) | (15, 32) mm | (15.000, 32.000) mm | — |
+| Plate | mass (solid) | 7.94 g | 7.936 g | **5.16 g** |
 | Cone | volume | 7068.6 mm³ | 7067.4 mm³ | — |
 | Cone | z̄ | 7.5 mm | 7.500 mm | — |
-| Cone | mass | 8.77 g | 8.764 g | __ g |
+| Cone | mass (solid) | 8.77 g | 8.764 g | **3.44 g** |
 | Ice-cream | volume | 16562.7 mm³ | 16559.3 mm³ | — |
 | Ice-cream | z̄ | 19.205 mm | 19.205 mm | — |
 
 **Why the cone and ice-cream come out slightly low:** the circle is a 200-sided polygon. An inscribed N-gon has area $\tfrac N2 r^2\sin\tfrac{2\pi}{N}\approx\pi r^2\left(1-\tfrac{(2\pi/N)^2}{6}\right)$, so it is about 0.016 % low at N = 200, which is exactly the gap in the table. The plate's straight edges are exact, and its parabola error is about 10⁻⁵.
 
-**Why the measured mass comes out a little under the solid-PLA prediction:** even at 100 % infill, an FDM print has small voids between extrusion lines, and the real filament density and extrusion multiplier aren't exactly nominal.
+## The prints weren't solid: a piecewise density model
+
+The plate weighed 65 % of its solid prediction and the cone only 39 %. The parts were printed with sparse infill, so the density isn't uniform. An FDM part has solid perimeter walls and top/bottom skins, and sparse infill of fill fraction $f$ inside:
+
+$$\delta(x,y,z)=\begin{cases}\rho & \text{shell}\\ f\rho & \text{core}\end{cases}\qquad m=\iiint\delta\,dV=\rho V_\text{shell}+f\rho V_\text{core}\;\Rightarrow\; f=\frac{m/\rho-V_\text{shell}}{V_\text{core}}.$$
+
+`infill_model.py` voxelizes each part (0.1 mm) and splits it into shell and core. It assumes 2 perimeters × 0.45 mm and 0.8 mm top and bottom skins. The cone is done as an axisymmetric $(r,z)$ integral with weight $2\pi r$, which is the cylindrical $dV$. It then solves for $f$ from the measured mass:
+
+| Part | $V_\text{shell}$ | $V_\text{core}$ | Fitted infill $f$ |
+|---|---|---|---|
+| Plate | 3676 mm³ | 2723 mm³ | 17.8 % |
+| Cone | 1683 mm³ | 5386 mm³ | 20.3 % |
+
+Two different shapes give nearly the same fill fraction, about 18–20 %, which is close to a typical slicer default. That agreement is the check that the model is right: one slicer setting explains both masses. (The remaining gap comes from the assumed wall and skin thicknesses and the nominal PLA density.)
+
+**Center of mass is no longer the centroid.** With $\delta$ non-uniform, $\bar z=\frac{1}{m}\iiint z\,\delta\,dV$:
+
+| Part | Centroid (uniform) | Predicted center of mass (fitted model) |
+|---|---|---|
+| Plate | (15.00, 32.00) mm | (14.98, 32.10) mm |
+| Cone | z = 7.50 mm | z = 7.27 mm |
+
+The plate barely moves (0.1 mm). Its top and bottom skins cover the whole region evenly, so they have the same centroid as the plate itself. Only the perimeter band, which is weighted toward the long parabolic edge, pulls the center slightly. The cone drops 0.23 mm. Its solid bottom skin is the widest slice of the part, while the thin shell near the tip adds little mass, so the heavy layer sits low.
+
+_These centers of mass are model predictions. A pin-balance test is a natural next check: the shift on the plate is too small to see that way, but the cone's could be measured by hanging it from a point on the base rim and seeing where the plumb line crosses the axis._
 
 ## Files
 - `massprops.py`: the tool
 - `gen_parts.py`: generates `parabolic_plate.stl`, `cone.stl`, `icecream.stl`
-- `photos/`: the prints on the scale and the plate balanced on a pin
+- `infill_model.py`: shell + infill density model; fits the infill fraction to a measured mass and predicts the center of mass
+- `photos/`: the prints and the scale readings
