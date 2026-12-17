@@ -60,7 +60,7 @@ It isn't printed because it would need supports. It's here to test a mesh with a
 
 **Why the cone and ice-cream come out slightly low:** the circle is a 200-sided polygon. An inscribed N-gon has area $\tfrac N2 r^2\sin\tfrac{2\pi}{N}\approx\pi r^2\left(1-\tfrac{(2\pi/N)^2}{6}\right)$, so it is about 0.016 % low at N = 200, which is exactly the gap in the table. The plate's straight edges are exact, and its parabola error is about 10⁻⁵.
 
-**Why the measured mass comes out a little under the solid-PLA prediction:** even at 100 % infill, an FDM print has small voids between extrusion lines, and the real filament density and extrusion multiplier aren't exactly nominal. _(Fill in: % difference, slicer's filament estimate.)_
+**Why the measured mass comes out a little under the solid-PLA prediction:** even at 100 % infill, an FDM print has small voids between extrusion lines, and the real filament density and extrusion multiplier aren't exactly nominal.
 
 ## Files
 - `massprops.py`: the tool
